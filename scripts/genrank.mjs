@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 const services = ['ChatGPT', '네이버 AI 브리핑', 'Claude', 'Gemini', '구글 AI 개요', '네이버 AI탭']
 const labels = new Map([
   ['naveraibriefing', 1], ['googleaioverview', 4], ['googleaioverviews', 4], ['naveraitab', 5],
+  ['gpt-6luna', 0], ['claudehaiku5.5', 2], ['gemini3.5flash-lite', 3],
   ...services.map((name, index) => [compact(name), index])
 ])
 function compact(name) {
@@ -43,6 +44,14 @@ export function normalize(raw, seed = {}) {
   const seen = new Set()
   const pages = []
   const entities = new Map()
+  const official = raw.entities !== undefined
+  check(!official || Array.isArray(raw.entities))
+  for (const entity of raw.entities ?? []) {
+    check(entity && typeof entity === 'object')
+    const { id, name, slug } = entity
+    check(present(id) && present(name) && safeSlug(slug) && !entities.has(id))
+    entities.set(id, { id, name, slug })
+  }
   for (const answer of responses) {
     check(answer && typeof answer === 'object')
     const { model_id: modelId, status, response_text, entities: list } = answer
@@ -54,13 +63,16 @@ export function normalize(raw, seed = {}) {
     check(!pages[i] && status === 'ok' && present(response_text))
     check(Array.isArray(list) && list.length)
     const items = new Map()
-    for (const entity of list) {
+    // API order may change without a change in rank. Stable ties also keep shared links intact.
+    const ordered = list.toSorted((a,b) => ((a?.rank ?? Infinity) - (b?.rank ?? Infinity)) ||
+      (a?.id < b?.id ? -1 : a?.id > b?.id ? 1 : 0))
+    for (const entity of ordered) {
       check(entity && typeof entity === 'object')
       const { id, name, slug } = entity
       check(present(id) && present(name) && safeSlug(slug))
       const prior = entities.get(id)
-      check(!prior || (prior.name === name && prior.slug === slug))
-      const item = { id, name, slug }
+      check(prior ? prior.slug === slug && (official || prior.name === name) : !official)
+      const item = prior ?? { id, name, slug }
       entities.set(id, item)
       items.set(id, item)
     }

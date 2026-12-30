@@ -77,6 +77,32 @@ test('완료된 한국 전국 회차만 추가하고 중복 실행 및 과거판
   assert.doesNotMatch(JSON.stringify(live), /제외할 원문/)
 })
 
+test('같은 주 원본의 주소가 일치하는지 검산하고 실패 시 이전 성공 내역을 재사용하지 않는다', async t => {
+  const opts = await setup(t)
+  const probe = await refresh(opts)
+  const [b] = await read(opts.dir)
+  assert.equal(probe.checked[0].archiveMatch,null)
+  assert.deepEqual(probe.checked[0].counts,[3,3,1,1,1,1])
+  assert.equal(probe.checked[0].revision,b.revision)
+  assert.deepEqual(probe.checked[0].pairs,['AB'])
+  assert.equal(probe.checked[0].best,6)
+  assert.equal(probe.checked[0].total,6)
+  assert.ok(Number.isFinite(Date.parse(probe.checkedAt)))
+  assert.doesNotMatch(JSON.stringify(probe),/제외할 원문|response_text|Authorization/)
+  const archive = {...b, revision:'r1',pages:b.pages.toReversed()}
+  const file = join(opts.dir,'boards.json')
+  await writeFile(file, JSON.stringify([archive]))
+  assert.equal((await refresh(opts)).checked[0].archiveMatch,true)
+  archive.pages[0].items[0].slug='다른-사람'
+  await writeFile(file, JSON.stringify([archive]))
+  assert.equal((await refresh(opts)).checked[0].archiveMatch,false)
+  await refresh({...opts,get:()=>{throw new Error('private')}})
+  const failed = await read(opts.dir,'status')
+  assert.equal(failed.state,'retained')
+  assert.equal(failed.checked,undefined)
+  assert.equal(failed.checkedAt,undefined)
+})
+
 test('잘못된 주차는 조회하지 않고, 지정한 주의 승인 질문만 중복 없이 조회한다', async t => {
   const opts = await setup(t, [seed, seed, { ...seed, week, slug:'other' }])
   const paths = []

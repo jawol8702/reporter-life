@@ -2,7 +2,7 @@ import { readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Script } from 'node:vm'
 import { page, panorama, safeText as esc } from '../src/page.mjs'
-import { solve, explain, spotlight } from '../src/round.mjs'
+import { solve, explain, spotlight, sameSources, currentIndices } from '../src/round.mjs'
 
 const site = new URL(process.env.SITE_ORIGIN || 'http://localhost:8080')
 if (!/^https?:$/.test(site.protocol) || site.username || site.password || site.search || site.hash ||
@@ -41,9 +41,7 @@ function reviewedBoard(raw) {
   const note = editorial[board.week]
   if (!note || note.slug !== board.slug) return board
   const original = archiveBoards.find(b=>b.week===board.week && b.slug===note.slug && b.revision===note.revision)
-  if (!original) return board
-  const fingerprint = p=>JSON.stringify([p.letter,p.service,p.items.map(x=>x.slug).sort()])
-  if (!board.pages.every((p,i)=>fingerprint(p)===fingerprint(original.pages[i]))) return board
+  if (!sameSources(board, original)) return board
   const ids = new Map(board.pages.flatMap(p=>p.items.map(x=>[x.slug,x.id])))
   if (ids.size!==solve(board).total) return board
   const pairs = Object.entries(note.aliases).map(pair=>pair.map(s=>ids.get(s)))
@@ -52,7 +50,7 @@ function reviewedBoard(raw) {
 }
 const boards = [...archiveBoards.map(publish), ...load('data/live.json', []).map(reviewedBoard)]
 // Keep every previous URL stable. Prefer the most instructive case in the latest API week.
-const candidates=boards.map((b,i)=>({i,week:b.week,live:i>=archiveBoards.length,lesson:spotlight(b)}))
+const candidates=currentIndices(boards).map(i=>({i,week:boards[i].week,live:i>=archiveBoards.length,lesson:spotlight(boards[i])}))
 const start=candidates.sort((a,b)=>b.live-a.live || b.week.localeCompare(a.week) ||
   (b.lesson?.twoCost??0)-(a.lesson?.twoCost??0) || (b.lesson?.oneCost??0)-(a.lesson?.oneCost??0) || b.i-a.i)[0]?.i??0
 const status = load('data/status.json', {}).message ?? ''

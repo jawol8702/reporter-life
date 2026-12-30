@@ -141,3 +141,12 @@ test('검토한 판과 여섯 출처가 일치할 때만 표기 실험을 API �
   build()
   assert.doesNotMatch(html(reviewPage),/표기를 묶는다면/)
 })
+test('같은 주 동일한 질문에서 이전 판이 더 어려워도 최신 수정판을 먼저 연다', t=>{
+  const {build,save,html}=setup(t)
+  const old={...boards[1],revision:'api-0001',method:'7.3'}
+  const corrected={...boards[0],week:old.week,revision:'api-0002',method:'7.3'}
+  save('live',[old,corrected])
+  build()
+  assert.ok(html('/').includes('START_INDEX=4;'))
+  assert.ok(html(play.replace('r1/','api-0001/')).includes('START_INDEX=3;'))
+})

@@ -1,3 +1,17 @@
+// The API and the archive use different IDs. Match sources by their stable page URLs.
+export function sameSources(board, archive) {
+  if (!archive?.pages || archive.week !== board.week || archive.slug !== board.slug) return false
+  const signature = page => JSON.stringify([page.service, page.items.map(item => item.slug).sort()])
+  const saved = new Map(archive.pages.map(page => [page.letter, signature(page)]))
+  return saved.size === board.pages.length && board.pages.every(page => saved.get(page.letter) === signature(page))
+}
+
+export function currentIndices(boards) {
+  const latest = new Map()
+  boards.forEach((b, i) => latest.set(b.week + '/' + b.slug, i))
+  return [...latest.values()]
+}
+
 export function explain(round, pair, aliases = new Map()) {
   const sources = new Map()
   for (const { letter, items } of round.pages) {

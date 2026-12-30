@@ -37,6 +37,44 @@ test('실제 모델 ID로 순서를 고정하고 한 답변 안의 중복 ID만 
   assert.notEqual(normalize(raw).revision, round.revision)
 })
 
+test('질문 화면에서 쓰인 모델 표시명도 기존 6개 서비스를 유지한다', () => {
+  const raw=result()
+  raw.models[0].name='GPT-6 Luna'
+  raw.models[2].name='Claude Haiku 5.5'
+  raw.models[3].name='Gemini 3.5 Flash-Lite'
+  assert.deepEqual(normalize(raw),normalize(result()))
+  raw.models[3].name='Gemini 실험용'
+  assert.throws(()=>normalize(raw),SourceError)
+})
+
+test('원본 ID와 주소가 일치하면 응답별 호칭 대신 정식 항목 이름을 사용한다', () => {
+  const raw=result()
+  raw.entities=[{id:'01',name:'김구',slug:'김구'},{id:'02',name:'김구',slug:'김구-독립운동가'}]
+  raw.responses[2].entities[0].name='백범 김구 선생'
+  assert.deepEqual(normalize(raw),normalize(result()))
+  raw.responses.reverse()
+  assert.deepEqual(normalize(raw),normalize(result()))
+  raw.responses[0].entities[0].slug='다른-페이지'
+  assert.throws(()=>normalize(raw),SourceError)
+})
+
+test('같은 ID의 중복 정식 목록과 누락된 주소는 검산할 수 없다', () => {
+  const raw=result()
+  raw.entities=[{id:'01',name:'김구',slug:'김구'}]
+  assert.throws(()=>normalize(raw),SourceError)
+  raw.entities.push({id:'02',name:'김구',slug:'김구-독립운동가'},raw.entities[0])
+  assert.throws(()=>normalize(raw),SourceError)
+})
+
+test('응답 목록 순서만 바뀐 경우에는 새 판을 만들지 않는다',()=>{
+  const raw=result()
+  const expected=normalize(raw)
+  raw.responses[0].entities.reverse()
+  assert.deepEqual(normalize(raw),expected)
+  for(const item of raw.responses[0].entities)item.rank=1
+  assert.deepEqual(normalize(raw),expected)
+})
+
 test('8개 서비스 중 기존 6개만 모델 ID로 연결하고 전체 서비스 수를 보존한다', () => {
   const raw = result(true)
   raw.methodology_version = 'v8.0'

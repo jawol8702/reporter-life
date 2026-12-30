@@ -1,6 +1,6 @@
 import { readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { solve } from '../src/round.mjs'
+import { solve, sameSources } from '../src/round.mjs'
 import { isWeek, readRound, request, SourceError } from './genrank.mjs'
 
 async function save(file, data, commit = rename) {
@@ -24,15 +24,38 @@ async function load(file) {
   }
 }
 
-function eligible(round) {
-  const { total, pairs, best, scores } = solve(round)
+function eligible({ total, pairs, best, scores }) {
   return total >= 6 && total <= 18 && pairs.length >= 1 && pairs.length <= 3 &&
     best - Math.min(...Object.values(scores)) >= 2
+}
+
+// Cross-check the solver against direct ID unions before persisting this import.
+function inspectRound(board, archive, result) {
+  const { slug, week, revision, method, pages } = board
+  const ids = pages.map(p => new Set(p.items.map(item => item.id)))
+  const counts = ids.map(set => set.size)
+  const total = new Set(ids.flatMap(set => [...set])).size
+  let best = -1
+  const pairs = []
+  for (let i = 0; i < pages.length; i++) {
+    for (let j = i+1; j < pages.length; j++) {
+      const pair = pages[i].letter + pages[j].letter
+      const score = new Set([...ids[i], ...ids[j]]).size
+      if (result.scores[pair] !== score) throw new SourceError('두 장의 검산 결과가 다릅니다.')
+      if (score > best) { best = score; pairs.length = 0 }
+      if (score === best) pairs.push(pair)
+    }
+  }
+  if (Object.keys(result.scores).length !== 15 || result.total !== total ||
+    result.best !== best || result.pairs.join() !== pairs.join()) throw new SourceError('최고 기록 검산에 실패했습니다.')
+  const archiveMatch = archive?.pages ? sameSources(board, archive) : null
+  return { slug, week, revision, method, counts, archiveMatch, total, best, pairs }
 }
 
 export async function refresh({ dir = 'data', week, get = request, commit } = {}) {
   const file = join(dir, 'live.json')
   const saved = []
+  const checked = []
   let state = 'updated', reason
   try {
     const results = await Promise.allSettled([load(join(dir, 'boards.json')), load(file)])
@@ -66,7 +89,10 @@ export async function refresh({ dir = 'data', week, get = request, commit } = {}
         failures.push(error)
         continue
       }
-      if (!eligible(round)) continue
+      const result = solve(round)
+      if (!eligible(result)) continue
+      const archive = boards.find(b => b.slug === round.slug && b.week === date)
+      checked.push(inspectRound(round, archive, result))
       if (live.some(b => b.slug === round.slug && b.week === date && b.revision === round.revision)) verified++
       else added.push(round)
     }
@@ -88,6 +114,10 @@ export async function refresh({ dir = 'data', week, get = request, commit } = {}
   const message = state === 'updated' || state === 'verified' ? reason : reason + (latest ? ' ' + latest + ' 보관판을 유지합니다.' :
     ' 이용할 수 있는 판이 없습니다. 잠시 뒤 다시 시도하세요.')
   const status = { state, week: latest, message }
+  if (state === 'updated' || state === 'verified') {
+    status.checkedAt = new Date().toISOString()
+    status.checked = checked
+  }
   await save(join(dir, 'status.json'), status)
   return status
 }

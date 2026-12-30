@@ -1,5 +1,5 @@
 import { initial, remaining, currentPlayer } from './play.mjs'
-import { explain, solve, pledge, singlePage, spotlight } from './round.mjs'
+import { explain, solve, pledge, singlePage, spotlight, currentIndices } from './round.mjs'
 export function safeText(x) {
   return String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 }
@@ -85,7 +85,7 @@ function readWeek(board,services) {
 }
 function weekNotes(boards,index,picked,trial) {
   const b=boards[index], week=i=>boards[i].week
-  const others=boards.flatMap((x,i)=>x.slug===b.slug&&x.week!==b.week?[i]:[]).sort((x,y)=>week(x)<week(y)?-1:1)
+  const others=currentIndices(boards).filter(i=>boards[i].slug===b.slug&&week(i)!==b.week).sort((x,y)=>week(x).localeCompare(week(y)))
   const near=[['이전 측정',others.filter(i=>week(i)<b.week).at(-1)],['다음 측정',others.find(i=>week(i)>b.week)]].filter(([,i])=>i!==undefined)
   if(!near.length)return ''
   const servicesOf=pair=>[...pair].map(l=>b.pages.find(p=>p.letter===l).service)
