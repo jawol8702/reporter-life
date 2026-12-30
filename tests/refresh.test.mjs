@@ -1,10 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { request } from '../scripts/genrank.mjs'
 import { refresh } from '../scripts/refresh.mjs'
+import boards from '../data/boards.json' with { type: 'json' }
+import pkg from '../package.json' with { type: 'json' }
 
 const week = '2026-12-27', old = '2026-12-20'
 const seed = { slug: 'history', week: old, category: 'people', categoryName: '인물', revision: 'original' }
@@ -16,6 +19,7 @@ function api(path) {
     .map((name, i) => ({ name, model_id: 'm' + i }))
   const date = path.includes(old) ? old : week
   return {
+    meta: { language:'ko', scope:'national', region_id:null },
     week_start: date, methodology_version: '7.3',
     question: { slug: 'history', text: '누구?', region_id: null, categories: ['people'] },
     models, responses: models.map(({ model_id }, i) => ({
@@ -62,13 +66,68 @@ const read = (dir, name = 'live') => readFile(join(dir, name+'.json'), 'utf8').t
 test('완료된 한국 전국 회차만 추가하고 중복 실행 및 과거판 조회 시 기존 판을 보존한다', async t => {
   const opts = await setup(t)
   assert.equal((await refresh(opts)).state, 'updated')
-  await refresh(opts)
+  const again = await refresh({ ...opts, week, commit: async () => { throw new Error('중복 저장') } })
+  assert.equal(again.state, 'verified')
+  assert.match(again.message, /2026-12-27.*재검증/)
   await refresh({ ...opts, week: old })
   const live = await read(opts.dir)
   assert.deepEqual(live.map(r => r.week), [week, old])
   assert.equal(live[0].categoryName, '인물')
   assert.deepEqual(await read(opts.dir, 'boards'), [seed])
   assert.doesNotMatch(JSON.stringify(live), /제외할 원문/)
+})
+
+test('잘못된 주차는 조회하지 않고, 지정한 주의 승인 질문만 중복 없이 조회한다', async t => {
+  const opts = await setup(t, [seed, seed, { ...seed, week, slug:'other' }])
+  const paths = []
+  const get = path => { paths.push(path); return api(path) }
+  assert.equal((await refresh({ ...opts, week:'2026-12-21', get })).state, 'retained')
+  assert.equal((await refresh({ ...opts, week:old, get })).state, 'updated')
+  assert.deepEqual(paths, ['/runs?scope=national&weeks=26', '/questions/history/results?week=' + old])
+})
+
+test('새 주차의 8개 서비스 응답은 한 번만 저장하고 게임에 6개를 쓴다', async t => {
+  const opts = await setup(t, [seed, { ...seed, week }])
+  const date = '2027-01-10'
+  const get = path => {
+    if (path.startsWith('/runs')) return { runs:[{ ...run, week_start:date }] }
+    const raw = api(path)
+    raw.week_start = date
+    raw.methodology_version = '8.0'
+    for (const name of ['Grok','Perplexity']) {
+      raw.models.push({ name, model_id:name })
+      raw.responses.push({ ...raw.responses[0], model_id:name })
+    }
+    for (const answer of raw.responses) answer.week_start = date
+    return raw
+  }
+  assert.equal((await refresh({ ...opts, get })).state, 'updated')
+  assert.equal((await refresh({ ...opts, week:date, get })).state, 'verified')
+  const live = await read(opts.dir)
+  assert.deepEqual(live.map(b => [b.week, b.serviceCount, b.pages.length]), [[date, 8, 6]])
+})
+
+test('weekly는 새 판과 재검증에 성공하고 인증 실패 시 직전 판을 빌드한 뒤 오류를 반환한다', async t => {
+  const { dir } = await setup(t)
+  const data = join(dir, 'data')
+  await mkdir(data)
+  await writeFile(join(data, 'boards.json'), JSON.stringify([{ ...boards[0], ...seed }]))
+  const [node, script, option] = (pkg.scripts.weekly || '').split(' ')
+  assert.equal(node, 'node')
+  const stub = `globalThis.fetch = async url => Response.json(url.pathname.endsWith('/runs') ?
+    ${JSON.stringify(api('/runs'))} : ${JSON.stringify(api('/questions/history/results'))})`
+  const execute = key => spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(stub),
+    resolve(script), option, week], { cwd:dir, encoding:'utf8', env:{ GENRANK_API_KEY:key } })
+  for (const [state, code] of [['updated',0], ['verified',0], ['retained',1]]) {
+    const result = execute(code ? '' : 'test-only-marker')
+    assert.equal(result.status, code, result.stderr)
+    const status = await read(data, 'status')
+    assert.equal(status.state, state)
+    const html = await readFile(join(dir, 'outputs', 'Last-Two-Pages.html'), 'utf8')
+    assert.ok(html.includes(status.message))
+    assert.ok(html.includes((await read(data))[0].revision))
+    assert.doesNotMatch(html, /test-only-marker|제외할 원문/)
+  }
 })
 
 test('회차 미완료, 후보 미달, 쓰기 중단 시 기존 판과 날짜를 지킨다', async t => {

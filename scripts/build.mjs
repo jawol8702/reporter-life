@@ -2,7 +2,7 @@ import { readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Script } from 'node:vm'
 import { page, panorama, safeText as esc } from '../src/page.mjs'
-import { solve, explain } from '../src/round.mjs'
+import { solve, explain, spotlight } from '../src/round.mjs'
 
 const site = new URL(process.env.SITE_ORIGIN || 'http://localhost:8080')
 if (!/^https?:$/.test(site.protocol) || site.username || site.password || site.search || site.hash ||
@@ -21,23 +21,45 @@ function slug(value) {
   if (typeof value !== 'string' || !/^[\p{L}\p{N}_-]+$/u.test(value)) throw Error('잘못된 slug')
   return value
 }
-function publish({ slug: key, week, revision, method, category, categoryName, title, question, aliases, pages }) {
+function publish({ slug: key, week, revision, method, category, categoryName, title, question, aliases, pages, serviceCount }) {
   if (pages.map(p => p.letter).join('') !== 'ABCDEF' || pages.some(p => !p.items.length)) throw Error('기록 여섯 장을 확인하세요.')
   return {
     slug: slug(key), week: slug(week), revision: slug(revision), method, category: slug(category),
     categoryName, title: title || question, question, aliases,
+    ...(serviceCount===8?{serviceCount}:{}),
     pages: pages.map(({ letter, service, modelId, items }) => ({
       letter, service, modelId, items: items.map(({ id, name, slug: key }) => ({ id, name, slug: slug(key) }))
     }))
   }
 }
 
-const boards = [...load('data/boards.json', []), ...load('data/live.json', [])].map(publish)
+const archiveBoards = load('data/boards.json', [])
+const editorial = load('data/editorial.json', {})
+// Carry over a reviewed hypothesis only when the question and every service's set match.
+function reviewedBoard(raw) {
+  const {aliases: ignored, ...board} = publish(raw)
+  const note = editorial[board.week]
+  if (!note || note.slug !== board.slug) return board
+  const original = archiveBoards.find(b=>b.week===board.week && b.slug===note.slug && b.revision===note.revision)
+  if (!original) return board
+  const fingerprint = p=>JSON.stringify([p.letter,p.service,p.items.map(x=>x.slug).sort()])
+  if (!board.pages.every((p,i)=>fingerprint(p)===fingerprint(original.pages[i]))) return board
+  const ids = new Map(board.pages.flatMap(p=>p.items.map(x=>[x.slug,x.id])))
+  if (ids.size!==solve(board).total) return board
+  const pairs = Object.entries(note.aliases).map(pair=>pair.map(s=>ids.get(s)))
+  if (pairs.length===2 && pairs.flat().every(Boolean)) board.aliases=Object.fromEntries(pairs)
+  return board
+}
+const boards = [...archiveBoards.map(publish), ...load('data/live.json', []).map(reviewedBoard)]
+// Keep every previous URL stable. Prefer the most instructive case in the latest API week.
+const candidates=boards.map((b,i)=>({i,week:b.week,live:i>=archiveBoards.length,lesson:spotlight(b)}))
+const start=candidates.sort((a,b)=>b.live-a.live || b.week.localeCompare(a.week) ||
+  (b.lesson?.twoCost??0)-(a.lesson?.twoCost??0) || (b.lesson?.oneCost??0)-(a.lesson?.oneCost??0) || b.i-a.i)[0]?.i??0
 const status = load('data/status.json', {}).message ?? ''
 const source = 'https://www.genrank.com/ko-kr'
 const key = b => `${b.week}/${b.slug}/${b.revision}/`
 const label = b => `${b.title} · ${b.week} · ${b.revision}`
-const sourceLine = b => `<p>측정 주 ${b.week} · ${esc(b.method)} · ${b.revision}<br>출처: <a href="${source}/q/${b.slug}">GenRank.com</a></p>`
+const sourceLine = b => `<p>측정 주 ${b.week} · ${esc(b.method)} · ${b.revision}${b.serviceCount===8?' · 8곳 중 6곳 고정 비교':''}<br>출처: <a href="${source}/q/${b.slug}">GenRank.com</a></p>`
 const playLink = b => `<a href="/play/${key(b)}">${esc(b.title)} 풀기</a>`
 const itemsOf = b => new Map(b.pages.flatMap(p => p.items.map(item => [item.slug, item])))
 const itemLinks = b => [...itemsOf(b)].map(([slug, item]) => `<a href="/e/${slug}/">${esc(item.name)}</a>`).join(' · ')
@@ -56,12 +78,19 @@ const game = (i, offline = false) => {
     : `<script>
     function retryGame(message){
       const hint=document.getElementById('loading')
-      if(hint){hint.hidden=false;hint.firstChild.textContent=message}
+      if(hint){
+        document.getElementById('app').inert=true
+        hint.hidden=false
+        hint.firstChild.textContent=message
+        scrollTo(0,0)
+      }
     }
-    setTimeout(()=>retryGame('불러오는 데 시간이 걸립니다. '),4000)
+    setTimeout(()=>{
+      if(document.getElementById('loading')?.hidden)retryGame('불러오는 데 시간이 걸립니다. ')
+    },4000)
     </script><script src="/boards.js" onerror="retryGame('기록을 불러오지 못했습니다. ')"></script><script>${index}</script><script src="/game.js" onerror="retryGame('게임을 불러오지 못했습니다. ')"></script>`
   const markup = page(boards, i, undefined, false, '', '', false, status, !offline)
-  return `${offline?'':'<div id="loading" role="status" hidden>로딩 중 <a href="">다시 불러오기</a></div>'}<div id="app">${markup}</div><noscript>두 장을 선택하려면 자바스크립트를 켜 주세요.</noscript>${script}`
+  return `${offline?'':'<div id="loading" role="status" hidden>로딩 중 <a href="" onclick="location.reload();return false">다시 불러오기</a></div>'}<div id="app">${markup}</div><noscript>두 장을 선택하려면 자바스크립트를 켜 주세요.</noscript>${script}`
 }
 
 function preview(title) {
@@ -130,11 +159,11 @@ write('dist/boards.js', data)
 write('dist/game.js', 'if (globalThis.BOARDS) {\n'+js+'\n}')
 write('dist/game.css', css)
 write('dist/archive.css', src('archive.css'))
-const home = '여섯 장 중 어떤 두 장을 남길까요?'
+const home = '한 사람을 지키면 무엇을 잃을까?'
 const intro = '여섯 AI 답변에서 추출한 이름을 최대한 많이 남기는 기록 퍼즐입니다.'
 const empty = `<main><h1>이용할 수 있는 판이 없습니다</h1><p>${esc(status || '잠시 뒤 다시 시도하세요.')}</p><a href="">다시 시도</a></main>`
-document(home, intro, boards.length ? game(0) : empty, '/', boards.length ? 'game' : 'archive')
-document(home, intro, boards.length ? game(0, true) : empty)
+document(home, intro, boards.length ? game(start) : empty, '/', boards.length ? 'game' : 'archive')
+document(home, intro, boards.length ? game(start, true) : empty)
 
 const entities = new Map()
 for (const [i, b] of boards.entries()) {

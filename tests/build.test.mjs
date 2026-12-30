@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Script } from 'node:vm'
 import boards from '../data/boards.json' with { type: 'json' }
+import editorial from '../data/editorial.json' with { type: 'json' }
 
 const origin = 'https://example.org'
 const play = '/play/2026-12-27/historical-best-general/r1/'
@@ -107,4 +108,36 @@ test('파일 경계를 벗어나는 항목 주소를 거부한다', t => {
   bad.pages[0].items[0].slug = '../outside'
   save('boards', [bad])
   assert.throws(build, /slug/)
+})
+test('최신 API 판을 대표로 고르고 종전 URL·서비스 수·출처를 보존한다', t => {
+  const {build,save,html,read}=setup(t)
+  const b={...boards[1], week:'2027-01-10', title:'다음 수업', revision:'api-aaaa',method:'v8.0', serviceCount:8}
+  delete b.aliases
+  save('live',[b,{...b,week:'2027-01-03',revision:'api-bbbb'}])
+  build()
+  assert.ok(html('/').includes('다음 수업'))
+  assert.ok(html('/').includes('2027-01-10'))
+  assert.ok(html('/').includes('8곳 중 6곳'))
+  assert.ok(html('/').includes('START_INDEX=3;'))
+  assert.ok(read('outputs/Last-Two-Pages.html').includes('START_INDEX=3;'))
+  assert.ok(html(play).includes('START_INDEX=1;'))
+  assert.ok(!html('/play/2027-01-10/historical-best-general/api-aaaa/').split('<script')[0].includes('>CE<'))
+})
+test('검토한 판과 여섯 출처가 일치할 때만 표기 실험을 API 식별자에 연결한다', t=>{
+  const {build,save,html}=setup(t)
+  const live=structuredClone(boards[1])
+  delete live.aliases
+  live.revision='api-aaa'
+  live.method='7.3'
+  for(const p of live.pages) for(const x of p.items) x.id='new-'+x.slug
+  save('editorial',editorial)
+  save('live',[live])
+  build()
+  const reviewPage=review.replace('r1/','api-aaa/')
+  assert.match(html(reviewPage),/표기를 묶는다면/)
+  assert.match(html(reviewPage),/CD 조합이 12개 중 12개/)
+  live.pages[0].items.pop()
+  save('live',[live])
+  build()
+  assert.doesNotMatch(html(reviewPage),/표기를 묶는다면/)
 })

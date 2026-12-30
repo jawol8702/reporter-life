@@ -6,7 +6,7 @@ out.mkdir(exist_ok=True, parents=True)
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome")
     errors = []
-    for width in [1280, 360, 390, 768, 640]:
+    for width in [1280, 320, 360, 390, 768, 640]:
         tab = browser.new_page(viewport=dict(width=width, height=850), reduced_motion="reduce")
         tab.on("pageerror", lambda e: errors.append(str(e)))
         tab.set_default_timeout(3000)
@@ -18,8 +18,15 @@ with sync_playwright() as p:
             assert not errors,errors
         check()
         tab.screenshot(path=out/f"{width}.png", full_page=True)
+        if width <= 720:
+            assert tab.locator('.mobile-kept').is_visible()
+            assert tab.locator('[data-act="seal"]').bounding_box()['y'] < 850
+        click("library")
+        click("board-0")
         click("duo")
         click("B")
+        if width <= 720:
+            assert '7개' in tab.locator('.mobile-kept').inner_text()
         assert "2번" in tab.locator("#turn").inner_text()
         assert "신사임당" in tab.locator(".lost").all_inner_texts()
         click("undo")
@@ -56,4 +63,4 @@ with sync_playwright() as p:
             check()
         tab.close()
     browser.close()
-    print("Five viewports passed. No JS errors.")
+    print("Six viewports passed. No JS errors.")

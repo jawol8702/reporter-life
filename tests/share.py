@@ -3,6 +3,7 @@ from playwright.sync_api import sync_playwright
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from threading import Thread
 from functools import partial
+Path('work/check').mkdir(exist_ok=True,parents=True)
 
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
@@ -44,7 +45,8 @@ with sync_playwright() as p:
     peer.wait_for_url(url)
     stale = peer.locator('dialog').is_visible()
     tab.keyboard.press('Escape')
-    tab.locator('summary').click()
+    assert not tab.locator('.week-grid').is_visible()
+    tab.locator('summary').first.click()
     tab.locator('.pairs [data-act="pair-CD"]').focus()
     tab.keyboard.press('Enter')
     focused = tab.evaluate("document.activeElement.matches('.pairs [data-act=pair-CD]') && document.querySelector('details').open")
@@ -63,6 +65,18 @@ with sync_playwright() as p:
     tab.route('**/boards.js',lambda route:route.abort())
     tab.reload()
     assert '다시 불러오기' in tab.locator('#loading').inner_text()
+    assert tab.locator('#loading').bounding_box()['y']>=0
+    assert '기록을 불러오지 못했습니다' in tab.locator('#loading').inner_text()
+    assert tab.locator('#app').get_attribute('inert') is not None
+    assert tab.locator('.bar').bounding_box()['y']>=tab.locator('#loading').bounding_box()['height']
+    tab.screenshot(path='work/check/failure.png')
+    tab.wait_for_timeout(4100)
+    assert '기록을 불러오지 못했습니다' in tab.locator('#loading').inner_text()
+    tab.unroute('**/boards.js')
+    tab.locator('#loading a').click()
+    tab.locator('.mission').wait_for(timeout=3000)
+    assert tab.locator('#app').get_attribute('inert') is None
+    assert '정약용' in tab.locator('.mission').inner_text()
     assert not errors,errors
     print('Fresh Chrome context received original 14/14 board; choices and scoring absent from URL')
     peer.close()

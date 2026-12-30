@@ -25,25 +25,33 @@ function check(condition) {
 
 export function normalize(raw, seed = {}) {
   check(raw && typeof raw === 'object')
-  const { question, week_start: week, methodology_version: method, responses, models } = raw
+  const { question, week_start: week, methodology_version: method, responses, models, meta } = raw
+  check(meta?.language === 'ko' && meta.scope === 'national' && meta.region_id === null)
+  check((meta.api_version===undefined || meta.api_version==='v2') &&
+    (meta.week_start==null || meta.week_start===week))
   check(isWeek(week) && present(method) && !question?.region_id && safeSlug(question?.slug))
   check(present(question.text) && Array.isArray(question.categories))
   const category = seed.category ?? question.categories[0]
   check(safeSlug(category) && question.categories.includes(category))
-  check(Array.isArray(models) && Array.isArray(responses) && responses.length === 6)
+  const serviceCount = Number(method.replace(/^v/i, '').split('.')[0]) >= 8 ? 8 : services.length
+  check(Array.isArray(models) && Array.isArray(responses) && responses.length === serviceCount)
   const byId = new Map(models.map(m => {
     check(present(m?.name) && present(m.model_id))
-    return [m.model_id, labels.get(compact(m.name))]
+    return [m.model_id, compact(m.name)]
   }))
   check(byId.size === models.length)
+  const seen = new Set()
   const pages = []
   const entities = new Map()
   for (const answer of responses) {
     check(answer && typeof answer === 'object')
     const { model_id: modelId, status, response_text, entities: list } = answer
-    const i = byId.get(modelId)
-    check(present(modelId) && i !== undefined && !pages[i])
-    check(status === 'ok' && answer.week_start === week && present(response_text))
+    const name = byId.get(modelId)
+    check(name && !seen.has(name) && answer.week_start === week)
+    seen.add(name)
+    const i = labels.get(name)
+    if (i === undefined) continue
+    check(!pages[i] && status === 'ok' && present(response_text))
     check(Array.isArray(list) && list.length)
     const items = new Map()
     for (const entity of list) {
@@ -58,8 +66,10 @@ export function normalize(raw, seed = {}) {
     }
     pages[i] = { letter: 'ABCDEF'[i], service: services[i], modelId, items: [...items.values()] }
   }
+  check(services.every((_, i) => pages[i]))
   const round = { slug: question.slug, question: question.text, week, method, category,
     categoryName: seed.categoryName ?? category, pages }
+  if (serviceCount > services.length) round.serviceCount = serviceCount
   round.revision = 'api-' + createHash('sha256').update(JSON.stringify(round)).digest('hex').slice(0, 12)
   return round
 }
@@ -80,7 +90,8 @@ export async function request(path, { key = process.env.GENRANK_API_KEY, fetch =
     }
     const status = response?.status
     const retry = response?.headers.get('Retry-After')
-    const delay = retry && /^\d+$/.test(retry) ? Number(retry) : 2 ** attempt
+    const staleRun = url.pathname === '/api/v2/runs' && response?.headers.has('X-GenRank-Stale')
+    const delay = retry && /^\d+$/.test(retry) ? Number(retry) : staleRun ? 60 : 2 ** attempt
     if (attempt >= 2 || delay > 60 || (status && !response.ok && status < 500 && status !== 429)) {
       throw new SourceError(status && !response.ok ? 'GenRank 요청 실패 (HTTP ' + status + ').' : 'GenRank 응답을 확인할 수 없습니다.')
     }

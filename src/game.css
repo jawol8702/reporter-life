@@ -137,7 +137,9 @@ button,summary{scroll-margin-bottom:90px}
 .experiment a{display:inline-block}
 .trial{color:var(--gold);clear:both;padding-top:8px}
 #score{font-variant-numeric:lining-nums tabular-nums;font-family:Georgia,Pretendard,sans-serif}
-#loading{padding:16px;background:#70321f;color:white;text-align:center}
+#loading{position:sticky;top:0;z-index:10;padding:16px;background:#70321f;color:white;text-align:center}
+#app[inert] button{opacity:.5}
+html:has(#loading:not([hidden])){overflow-anchor:none}
 .lesson,.intro p{text-shadow:0 1px 4px #102e2a}
 .intro{max-width:70%}
 .banner{padding:19px 0 23px}
@@ -205,5 +207,97 @@ aside .row:first-child h2{font-size:16px}
 aside:has(.count) .goal{display:none}
 }
 #prediction{font:inherit;margin:0 0 16px 5px;padding:5px}
+.intro .origin{font-size:14px;margin-top:7px}
+.intro .origin a,.mission a{color:inherit;text-underline-offset:3px}
+.invitation button{max-width:48%;overflow-wrap:anywhere}
+h1{overflow-wrap:anywhere}
 .count{font-family:Pretendard,"Malgun Gothic",sans-serif;font-variant-numeric:lining-nums}
 @media(max-width:720px){.papers>.row{gap:4px}.papers>.row h2{font-size:16px}.papers .line,.papers .quiet{font-size:13px;padding:6px}.count{line-height:26px}.papers>.row .icon{width:16px}}
+.feed{margin:0 0 14px;font-size:14px;line-height:1.5;color:var(--gold)}
+.hint a{color:var(--gold);display:inline-block;padding:4px 0}
+.analysis .experiment{margin:12px 0;padding:12px;border-radius:5px}
+.analysis .experiment p,.analysis .result-brief,.analysis .weeks p{margin:6px 0;line-height:1.5;font-size:14px}
+.analysis h3,.analysis details{margin:10px 0}
+.experiment textarea{min-height:64px;margin:6px 0}
+.experiment .group-options{margin-bottom:10px;gap:6px}
+.analysis .weeks{margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--line);border-bottom:0}
+.week-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px}
+.week-grid .week{min-width:0;margin-top:4px;padding:12px}
+.week-grid dl{grid-template-columns:auto minmax(0,1fr);gap:4px 10px;margin:8px 0;font-size:14px;line-height:1.45}
+.week-grid dd{margin:0}
+.week-grid button{min-height:42px;padding:8px;font-size:14px}
+@media(max-width:720px){.analysis .experiment{padding:10px}.analysis .swap{padding:8px 3px}.analysis .week p,.week-grid dl{font-size:13px}.experiment .primary,.experiment .line{min-height:44px;padding:8px}}
+@media(max-width:720px){
+nav button{min-width:44px;min-height:44px}
+.banner{padding:6px 0 8px}
+.select{min-height:40px}
+.intro h1{margin:4px 0}
+.intro p{line-height:1.45}
+.intro .lesson{font-size:12px;margin-top:4px}
+.intro .origin{font-size:13px;margin-top:4px}
+.origin span{display:inline-block}
+.origin a{padding-block:10px}
+.invitation{margin-bottom:6px}
+.invitation button,.papers>.row button{min-height:44px}
+.cards{gap:10px}
+.sheet{padding:8px 9px;gap:5px}
+.words{line-height:1.45}
+/* 봉인 전에는 기록 → 현황판 → 출처 순서. 봉인 후에는 결과가 먼저 온다. */
+.desk:not(:has(.verdict)){gap:10px}
+.desk:not(:has(.verdict)) .papers{display:contents}
+.desk:not(:has(.verdict)) .papers>.row{margin:0}
+.desk:not(:has(.verdict)) .source{order:1;margin:0}
+.desk:not(:has(.verdict)) aside{order:0;padding:10px}
+.ledger{gap:6px}
+.ledger button{min-height:40px}
+.controls button{min-height:48px;scroll-margin-bottom:12px}
+}
+
+.mobile-kept{display:none}
+@media screen and (max-width:720px),screen and (max-width:960px) and (max-height:500px) and (pointer:coarse){
+.mobile-kept{display:inline}
+aside>.row:has(#turn) small{display:none}
+html:has(#turn):not(:has(#app[inert])){
+  --bar:64px;
+  --sum:calc(98px + env(safe-area-inset-left,0px));
+  --safe:env(safe-area-inset-bottom,0px);
+  scroll-padding-bottom:calc(var(--bar) + var(--safe) + 8px)
+}
+html:has(#turn):not(:has(#app[inert])) body{padding-bottom:calc(var(--bar) + var(--safe) + 12px)}
+html:has(#turn):not(:has(#app[inert])) :is(button,summary){scroll-margin-bottom:8px}
+html:has(#turn):not(:has(#app[inert])) aside{position:static}
+html:has(#turn):not(:has(#app[inert])) aside>:is(.row:has(#turn),.controls){
+  position:fixed;bottom:0;z-index:4;margin:0;
+  height:calc(var(--bar) + var(--safe));min-height:0;
+  background:#0a241f;border-top:1px solid #92ac9559
+}
+html:has(#turn):not(:has(#app[inert])) aside>.row:has(#turn){
+  left:0;width:var(--sum);
+  flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;
+  padding:0 4px var(--safe) calc(10px + env(safe-area-inset-left,0px));
+  line-height:1.25;white-space:nowrap
+}
+html:has(#turn):not(:has(#app[inert])) #turn{font-size:12px}
+html:has(#turn):not(:has(#app[inert])) aside>.row:has(#turn) b{font-size:14px;font-variant-numeric:lining-nums tabular-nums}
+html:has(#turn):not(:has(#app[inert])) aside>.controls{
+  left:var(--sum);right:0;width:auto;gap:6px;
+  padding:0 calc(10px + env(safe-area-inset-right,0px)) var(--safe) 4px
+}
+html:has(#turn):not(:has(#app[inert])) aside>.controls button{
+  min-width:0;min-height:48px;padding:4px 8px;gap:4px;font-size:14px;line-height:1.2
+}
+html:has(#turn):not(:has(#app[inert])) aside>.controls .undo{flex:none;width:auto;white-space:nowrap}
+html:has(#turn):not(:has(#app[inert])) aside>.controls .icon{width:17px;height:17px}
+}
+@media screen and (max-width:380px){
+html:has(#turn):not(:has(#app[inert])) aside>.controls .primary .icon{display:none}
+}
+/* 낮은 가로 화면: 막대를 낮추고 요약을 한 줄로 편다. */
+@media screen and (min-width:480px) and (max-width:720px) and (max-height:500px),screen and (min-width:480px) and (max-width:960px) and (max-height:500px) and (pointer:coarse){
+html:has(#turn):not(:has(#app[inert])){
+  --bar:52px;
+  --sum:calc(170px + env(safe-area-inset-left,0px))
+}
+html:has(#turn):not(:has(#app[inert])) aside>.row:has(#turn){flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}
+html:has(#turn):not(:has(#app[inert])) aside>.controls button{min-height:44px}
+}

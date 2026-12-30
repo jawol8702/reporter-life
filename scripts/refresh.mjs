@@ -42,13 +42,16 @@ export async function refresh({ dir = 'data', week, get = request, commit } = {}
     const failed = results.find(result => result.status === 'rejected')
     if (failed) throw failed.reason
     const [boards, live] = results.map(result => result.value)
-    const seeds = new Map(boards.filter(b => !week || b.week === week).map(b => [b.slug, b]))
+    if (week !== undefined && !isWeek(week)) throw new SourceError('측정 주는 일요일 날짜로 지정하세요.')
+    const selected = boards.filter(b => b.week === week)
+    const seeds = new Map((selected.length ? selected : boards).map(b => [b.slug, b]))
     if (!seeds.size) throw new SourceError('승인된 질문이 없습니다.')
     const { runs } = await get('/runs?scope=national&weeks=26')
     const date = runs.filter(r => r.status === 'completed' && r.language === 'ko' && r.scope === 'national' &&
       isWeek(r.week_start) && (!week || week === r.week_start)).map(r => r.week_start).sort().at(-1)
     if (!date) throw new SourceError('완료된 한국 전국 회차가 없습니다.')
     const added = []
+    let verified = 0
     const failures = []
     for (const seed of seeds.values()) {
       let round, received = false
@@ -63,21 +66,26 @@ export async function refresh({ dir = 'data', week, get = request, commit } = {}
         failures.push(error)
         continue
       }
-      if (eligible(round) && !saved.some(b => b.slug === round.slug && b.week === date && b.revision === round.revision)) {
-        added.push(round)
-      }
+      if (!eligible(round)) continue
+      if (live.some(b => b.slug === round.slug && b.week === date && b.revision === round.revision)) verified++
+      else added.push(round)
     }
-    if (!added.length) throw failures[0] ?? new SourceError('기준을 통과한 새 판이 없습니다.')
-    await save(file, [...live, ...added], commit)
-    saved.push(...added)
-    reason = date + ' 기준 ' + added.length + '판을 추가했습니다.'
-    if (failures.length) reason += ' 질문 ' + failures.length + '건 실패.'
+    if (added.length) {
+      await save(file, [...live, ...added], commit)
+      saved.push(...added)
+      reason = date + ' 기준 ' + added.length + '판을 추가했습니다.'
+      if (failures.length) reason += ' 질문 ' + failures.length + '건 실패.'
+    } else {
+      if (failures.length || !verified) throw failures[0] ?? new SourceError('기준을 통과한 새 판이 없습니다.')
+      state = 'verified'
+      reason = date + ' 기준 기존 ' + verified + '판을 재검증했습니다. 변경 사항이 없습니다.'
+    }
   } catch (error) {
     state = saved.length ? 'retained' : 'unavailable'
     reason = error instanceof SourceError ? error.message : '자료를 확인하거나 저장할 수 없습니다.'
   }
   const latest = saved.map(b => b.week).sort().at(-1) ?? null
-  const message = state === 'updated' ? reason : reason + (latest ? ' ' + latest + ' 보관판을 유지합니다.' :
+  const message = state === 'updated' || state === 'verified' ? reason : reason + (latest ? ' ' + latest + ' 보관판을 유지합니다.' :
     ' 이용할 수 있는 판이 없습니다. 잠시 뒤 다시 시도하세요.')
   const status = { state, week: latest, message }
   await save(join(dir, 'status.json'), status)
@@ -85,12 +93,18 @@ export async function refresh({ dir = 'data', week, get = request, commit } = {}
 }
 
 if (import.meta.main) {
+  const weekly = process.argv[2] === '--weekly'
+  let building = false
   try {
-    const status = await refresh({ week: process.argv[2] })
+    const status = await refresh({ week: process.argv[weekly ? 3 : 2] })
     console.log(status.message)
-    if (status.state === 'unavailable') process.exitCode = 1
+    if (status.state === 'unavailable' || (weekly && status.state === 'retained')) process.exitCode = 1
+    if (weekly) {
+      building = true
+      await import('./build.mjs')
+    }
   } catch {
-    console.error('갱신 상태 기록 실패. 데이터 디렉터리를 확인하세요.')
+    console.error(building ? '빌드에 실패했습니다. 자료와 배포 경로를 확인하세요.' : '갱신 상태 기록 실패. 데이터 디렉터리를 확인하세요.')
     process.exitCode = 1
   }
 }

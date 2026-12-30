@@ -2,7 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import boards from '../data/boards.json' with {type:'json'}
 import {page} from '../src/page.mjs'
-import {pledge, singlePage} from '../src/round.mjs'
+import {pledge, singlePage, spotlight} from '../src/round.mjs'
+test('수업 주인공은 이름을 하드코딩하지 않고 실제 등장 조합으로 정한다',()=>{
+ const b=structuredClone(boards[1])
+ for (const p of b.pages) for(const x of p.items) if(x.id==='다산-정약용') x.name='학자'
+ const f=spotlight(b)
+ assert.deepEqual([f.name,f.oneCost,f.twoCost,f.free,f.protectedPair],['학자',4,1,'CE','CD'])
+ assert.equal(spotlight(boards[0]).twoCost,0)
+ assert.deepEqual(spotlight({...b,pages:b.pages.toReversed()}),f)
+ assert.match(page([b],0),/학자 지키기/)
+ assert.doesNotMatch(page([b],0),/정약용 지키기/)
+})
 test('정약용 약속의 기회비용이 한 장 4, 두 장 1, 묶으면 0이 된다',()=>{
  const b=boards[1],id='다산-정약용'
  assert.deepEqual(singlePage(b,id),{best:9,protectedBest:5,cost:4})
@@ -32,4 +42,12 @@ test('두 표기 쌍의 네 가지 가정을 각각 판정하고 한 줄 근거�
    assert.ok(html.includes('CE '+n))
    assert.match(html,/id="reason-note"/)
  }
+})
+test('다른 주 비교에서 봉인한 CE와 교체 중인 CD를 구분해 둘 다 검산한다',()=>{
+ const state={removed:'ABDF',sealed:true,duo:false}
+ const html=page(boards,1,state,false,'CD')
+ assert.match(html,/<h1>[^<]*CD/)
+ assert.match(html,/봉인 CE · 7\/10/)
+ assert.match(html,/교체 CD · 5\/10/)
+ assert.match(html,/2026-12-20/)
 })

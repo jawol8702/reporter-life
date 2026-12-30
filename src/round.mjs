@@ -69,3 +69,50 @@ export function pledge(round, pair, id, aliases = new Map()) {
     example
   }
 }
+
+export function spotlight(board) {
+  const { pairs } = solve(board)
+  const names = new Map(board.pages.flatMap(page =>
+    page.items.map(({ id, name }) => [id, name])
+  ))
+  const seen = new Set()
+  let winner = null
+  let rarity = Infinity
+
+  for (const free of pairs) {
+    const { missing, sources } = explain(board, free)
+    for (const id of (missing.length ? missing : [...names.keys()]).sort()) {
+      if (seen.has(id)) continue
+      seen.add(id)
+
+      const one = singlePage(board, id)
+      const two = pledge(board, free, id)
+      if (!one || !two) continue
+
+      const oneCost = one.cost
+      const twoCost = two.cost
+      const count = sources[id].length
+
+      if (
+        !winner ||
+        twoCost > winner.twoCost ||
+        (twoCost === winner.twoCost && oneCost > winner.oneCost) ||
+        (twoCost === winner.twoCost && oneCost === winner.oneCost && count < rarity)
+      ) {
+        rarity = count
+        winner = {
+          id,
+          name: names.get(id) ?? id,
+          oneCost,
+          twoCost,
+          free,
+          protectedPair: two.example,
+          gain: two.gain,
+          loss: two.loss
+        }
+      }
+    }
+  }
+
+  return winner
+}

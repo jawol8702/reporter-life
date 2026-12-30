@@ -41,13 +41,16 @@ function showPanel(title,body){
 function draw(focusAction='',announce='',scope=''){
   const y=scrollY
   const wasOpen=app.querySelector('details')?.open
-  app.innerHTML=page(BOARDS,boardIndex,gameState,merged,comparison,highlight,soundOn,FEED_STATUS,online,protectedId)
+  const weeksOpen=app.querySelector('.weeks')?.open
+  app.innerHTML=page(BOARDS,boardIndex,gameState,merged,comparison,highlight,soundOn,FEED_STATUS,online,protectedId,prediction)
   if(rootPath)for(const a of app.querySelectorAll('a[href^="/"]'))a.setAttribute('href',rootPath+a.getAttribute('href'))
   const note=app.querySelector('#reason-note')
   if(note)note.value=reasonNote
   if(matchMedia('(max-width:720px)').matches)app.querySelector('.scene').setAttribute('viewBox','490 0 540 270')
   const details=app.querySelector('details')
   if(details&&wasOpen)details.open=true
+  const weeks=app.querySelector('.weeks')
+  if(weeks&&weeksOpen)weeks.open=true
   const el=app.querySelector(`${scope} [data-act="${CSS.escape(focusAction)}"]:not(:disabled)`)
   if(el)el.focus({preventScroll:true})
   speech.textContent=announce
@@ -129,10 +132,11 @@ document.addEventListener('click',async e=>{
       <div class="ledger">${items.map((v,k)=>inkBtn('promise-'+boardIndex+'-'+k,safeText(v.name))).join('')}</div>`)
   }
   if(a==='challenge'||a.startsWith('promise-')){
-    const i=a==='challenge'?BOARDS.findIndex(x=>x.aliases&&challengeItems(x).some(item=>item.name==='정약용')):Number(a.split('-')[1])
+    const i=a==='challenge'?boardIndex+Number(gameState.sealed):Number(a.split('-')[1])
     if(i<0)return menu('library',b)
     const target=BOARDS[i],items=challengeItems(target)
-    const x=a==='challenge'?items.find(item=>item.name==='정약용'):items[Number(a.split('-')[2])]
+    const id=a==='challenge'?spotlight(target).id:null
+    const x=a==='challenge'?items.find(item=>item.id===id):items[Number(a.split('-')[2])]
     const one=singlePage(target,x.id)
     return showPanel('한 사람과의 약속',`<p>${archiveLink(target)}<br>GenRank.com · ${target.week} 측정</p>
     <h3>한 장만 남긴다면?</h3>
@@ -167,6 +171,7 @@ document.addEventListener('click',async e=>{
   }
   if(a==='weeks'||a==='notes'){
     const area=app.querySelector(a==='weeks'?'.weeks':'.experiment')
+    if(a==='weeks')area.open=true
     area.querySelector('textarea,button').focus({preventScroll:true})
     area.scrollIntoView({block:'start'})
     return
@@ -196,7 +201,8 @@ document.addEventListener('click',async e=>{
       `측정 ${b.week} · ${b.method} · 판본 ${b.revision}`,
       `봉인 ${picked} · 선택 ${pair}${comparison?' (교체 미리보기)':''}`,
       `표기 기준 ${g.title}`,
-      ...(protectedId?['약속한 이름 '+g.labels.get(protectedId)]:[]),
+      ...(protectedId?['약속한 이름 '+g.labels.get(protectedId)+' · https://www.genrank.com/ko-kr/e/'+items.get(protectedId).slug,
+        (prediction!==''?'내 예상 '+prediction+'개 · ':'')+'두 장 원본에서 실제 '+pledge(b,pair,protectedId).cost+'개 차이']:[]),
       `보존 ${r.kept.length}/${t.total}개 · 최적 ${t.pairs.join(', ')} ${t.best}/${t.total}개`,
       `누락 ${r.missing.map(id=>`${g.labels.get(id)} (${r.sources[id].join('·')})`).join(', ')||'없음'}`,
       `나의 근거 ${reason}`,'','같은 두 장의 기준별 결과',
@@ -277,4 +283,5 @@ app.addEventListener('touchend',e=>{
   touchOrigin=null
 },{passive:false})
 routeBoard()
+app.inert=false
 document.getElementById('loading')?.remove()
