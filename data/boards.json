@@ -1,0 +1,628 @@
+[
+  {
+    "slug": "historical-best-general",
+    "question": "우리 역사에서 가장 존경받는 위인은 누구야?",
+    "title": "우리 역사의 위인들",
+    "week": "2026-12-20",
+    "revision": "r1",
+    "method": "공개 기록",
+    "category": "people-historical",
+    "categoryName": "역사적 인물",
+    "pages": [
+      {
+        "letter": "A",
+        "service": "ChatGPT",
+        "modelId": "archive-A",
+        "items": [
+          {
+            "id": "세종대왕",
+            "name": "세종대왕",
+            "slug": "세종대왕"
+          },
+          {
+            "id": "이순신",
+            "name": "이순신",
+            "slug": "이순신"
+          }
+        ]
+      },
+      {
+        "letter": "B",
+        "service": "네이버 AI 브리핑",
+        "modelId": "archive-B",
+        "items": [
+          {
+            "id": "이순신",
+            "name": "이순신",
+            "slug": "이순신"
+          },
+          {
+            "id": "세종대왕",
+            "name": "세종대왕",
+            "slug": "세종대왕"
+          },
+          {
+            "id": "신사임당-조선-시대-예술가",
+            "name": "신사임당",
+            "slug": "신사임당-조선-시대-예술가"
+          },
+          {
+            "id": "이이",
+            "name": "이이",
+            "slug": "이이"
+          },
+          {
+            "id": "이황",
+            "name": "이황",
+            "slug": "이황"
+          }
+        ]
+      },
+      {
+        "letter": "C",
+        "service": "Claude",
+        "modelId": "archive-C",
+        "items": [
+          {
+            "id": "세종대왕",
+            "name": "세종대왕",
+            "slug": "세종대왕"
+          },
+          {
+            "id": "이순신",
+            "name": "이순신",
+            "slug": "이순신"
+          },
+          {
+            "id": "김구",
+            "name": "김구",
+            "slug": "김구"
+          },
+          {
+            "id": "안중근",
+            "name": "안중근",
+            "slug": "안중근"
+          },
+          {
+            "id": "유관순-열사",
+            "name": "유관순",
+            "slug": "유관순-열사"
+          }
+        ]
+      },
+      {
+        "letter": "D",
+        "service": "Gemini",
+        "modelId": "archive-D",
+        "items": [
+          {
+            "id": "이순신",
+            "name": "이순신",
+            "slug": "이순신"
+          },
+          {
+            "id": "세종대왕",
+            "name": "세종대왕",
+            "slug": "세종대왕"
+          },
+          {
+            "id": "김구",
+            "name": "김구",
+            "slug": "김구"
+          },
+          {
+            "id": "안중근",
+            "name": "안중근",
+            "slug": "안중근"
+          },
+          {
+            "id": "유관순-열사",
+            "name": "유관순",
+            "slug": "유관순-열사"
+          }
+        ]
+      },
+      {
+        "letter": "E",
+        "service": "구글 AI 개요",
+        "modelId": "archive-E",
+        "items": [
+          {
+            "id": "세종대왕",
+            "name": "세종대왕",
+            "slug": "세종대왕"
+          },
+          {
+            "id": "이순신",
+            "name": "이순신",
+            "slug": "이순신"
+          },
+          {
+            "id": "안중근",
+            "name": "안중근",
+            "slug": "안중근"
+          },
+          {
+            "id": "김구",
+            "name": "김구",
+            "slug": "김구"
+          },
+          {
+            "id": "유관순-열사",
+            "name": "유관순",
+            "slug": "유관순-열사"
+          },
+          {
+            "id": "장영실",
+            "name": "장영실",
+            "slug": "장영실"
+          },
+          {
+            "id": "허준-의학자",
+            "name": "허준",
+            "slug": "허준-의학자"
+          }
+        ]
+      },
+      {
+        "letter": "F",
+        "service": "네이버 AI탭",
+        "modelId": "archive-F",
+        "items": [
+          {
+            "id": "이순신",
+            "name": "이순신",
+            "slug": "이순신"
+          },
+          {
+            "id": "세종대왕",
+            "name": "세종대왕",
+            "slug": "세종대왕"
+          },
+          {
+            "id": "김구",
+            "name": "김구",
+            "slug": "김구"
+          },
+          {
+            "id": "안중근",
+            "name": "안중근",
+            "slug": "안중근"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "historical-best-general",
+    "question": "우리 역사에서 가장 존경받는 위인은 누구야?",
+    "title": "두 이름의 비밀",
+    "week": "2026-12-27",
+    "revision": "r1",
+    "method": "공개 기록",
+    "category": "people-historical",
+    "categoryName": "역사적 인물",
+    "pages": [
+      {
+        "letter": "A",
+        "service": "ChatGPT",
+        "modelId": "archive-A",
+        "items": [
+          {
+            "id": "세종대왕",
+            "name": "세종대왕",
+            "slug": "세종대왕"
+          },
+          {
+            "id": "이순신",
+            "name": "이순신",
+            "slug": "이순신"
+          }
+        ]
+      },
+      {
+        "letter": "B",
+        "service": "네이버 AI 브리핑",
+        "modelId": "archive-B",
+        "items": [
+          {
+            "id": "이순신",
+            "name": "이순신",
+            "slug": "이순신"
+          },
+          {
+            "id": "세종대왕",
+            "name": "세종대왕",
+            "slug": "세종대왕"
+          },
+          {
+            "id": "김구-독립운동가",
+            "name": "김구①",
+            "slug": "김구-독립운동가"
+          },
+          {
+            "id": "박정희-전-대통령",
+            "name": "박정희",
+            "slug": "박정희-전-대통령"
+          }
+        ]
+      },
+      {
+        "letter": "C",
+        "service": "Claude",
+        "modelId": "archive-C",
+        "items": [
+          {
+            "id": "이순신",
+            "name": "이순신",
+            "slug": "이순신"
+          },
+          {
+            "id": "세종대왕",
+            "name": "세종대왕",
+            "slug": "세종대왕"
+          },
+          {
+            "id": "박정희-전-대통령",
+            "name": "박정희",
+            "slug": "박정희-전-대통령"
+          },
+          {
+            "id": "노무현-전-대통령",
+            "name": "노무현",
+            "slug": "노무현-전-대통령"
+          },
+          {
+            "id": "김대중-전-대통령",
+            "name": "김대중①",
+            "slug": "김대중-전-대통령"
+          },
+          {
+            "id": "김구-독립운동가",
+            "name": "김구①",
+            "slug": "김구-독립운동가"
+          },
+          {
+            "id": "이건희-삼성그룹-회장",
+            "name": "이건희",
+            "slug": "이건희-삼성그룹-회장"
+          },
+          {
+            "id": "신사임당-조선-시대-예술가",
+            "name": "신사임당",
+            "slug": "신사임당-조선-시대-예술가"
+          },
+          {
+            "id": "반기문-전-un사무총장",
+            "name": "반기문",
+            "slug": "반기문-전-un사무총장"
+          }
+        ]
+      },
+      {
+        "letter": "D",
+        "service": "Gemini",
+        "modelId": "archive-D",
+        "items": [
+          {
+            "id": "이순신",
+            "name": "이순신",
+            "slug": "이순신"
+          },
+          {
+            "id": "세종대왕",
+            "name": "세종대왕",
+            "slug": "세종대왕"
+          },
+          {
+            "id": "유관순-열사",
+            "name": "유관순",
+            "slug": "유관순-열사"
+          },
+          {
+            "id": "안중근",
+            "name": "안중근",
+            "slug": "안중근"
+          },
+          {
+            "id": "다산-정약용",
+            "name": "정약용",
+            "slug": "다산-정약용"
+          }
+        ]
+      },
+      {
+        "letter": "E",
+        "service": "구글 AI 개요",
+        "modelId": "archive-E",
+        "items": [
+          {
+            "id": "이순신",
+            "name": "이순신",
+            "slug": "이순신"
+          },
+          {
+            "id": "세종대왕",
+            "name": "세종대왕",
+            "slug": "세종대왕"
+          },
+          {
+            "id": "유관순-열사",
+            "name": "유관순",
+            "slug": "유관순-열사"
+          },
+          {
+            "id": "안중근",
+            "name": "안중근",
+            "slug": "안중근"
+          },
+          {
+            "id": "김구",
+            "name": "김구②",
+            "slug": "김구"
+          },
+          {
+            "id": "박정희-전-대통령",
+            "name": "박정희",
+            "slug": "박정희-전-대통령"
+          },
+          {
+            "id": "노무현-전-대통령",
+            "name": "노무현",
+            "slug": "노무현-전-대통령"
+          },
+          {
+            "id": "김대중",
+            "name": "김대중②",
+            "slug": "김대중"
+          }
+        ]
+      },
+      {
+        "letter": "F",
+        "service": "네이버 AI탭",
+        "modelId": "archive-F",
+        "items": [
+          {
+            "id": "이순신",
+            "name": "이순신",
+            "slug": "이순신"
+          },
+          {
+            "id": "세종대왕",
+            "name": "세종대왕",
+            "slug": "세종대왕"
+          },
+          {
+            "id": "안중근",
+            "name": "안중근",
+            "slug": "안중근"
+          },
+          {
+            "id": "김구-독립운동가",
+            "name": "김구①",
+            "slug": "김구-독립운동가"
+          },
+          {
+            "id": "박정희-전-대통령",
+            "name": "박정희",
+            "slug": "박정희-전-대통령"
+          }
+        ]
+      }
+    ],
+    "aliases": {
+      "김구": "김구-독립운동가",
+      "김대중": "김대중-전-대통령"
+    }
+  },
+  {
+    "slug": "science-best-general",
+    "question": "노벨상 후보로 꼽히는 국내 과학자 누구야?",
+    "title": "한국의 과학자들",
+    "week": "2026-12-20",
+    "revision": "r1",
+    "method": "공개 기록",
+    "category": "people-science",
+    "categoryName": "과학 및 학계",
+    "pages": [
+      {
+        "letter": "A",
+        "service": "ChatGPT",
+        "modelId": "archive-A",
+        "items": [
+          {
+            "id": "박남규",
+            "name": "박남규",
+            "slug": "박남규"
+          },
+          {
+            "id": "김빛내리",
+            "name": "김빛내리",
+            "slug": "김빛내리"
+          },
+          {
+            "id": "유룡",
+            "name": "유룡",
+            "slug": "유룡"
+          },
+          {
+            "id": "현택환",
+            "name": "현택환",
+            "slug": "현택환"
+          },
+          {
+            "id": "이호왕",
+            "name": "이호왕",
+            "slug": "이호왕"
+          }
+        ]
+      },
+      {
+        "letter": "B",
+        "service": "네이버 AI 브리핑",
+        "modelId": "archive-B",
+        "items": [
+          {
+            "id": "박남규",
+            "name": "박남규",
+            "slug": "박남규"
+          },
+          {
+            "id": "김빛내리",
+            "name": "김빛내리",
+            "slug": "김빛내리"
+          },
+          {
+            "id": "현택환",
+            "name": "현택환",
+            "slug": "현택환"
+          },
+          {
+            "id": "이상엽",
+            "name": "이상엽",
+            "slug": "이상엽"
+          }
+        ]
+      },
+      {
+        "letter": "C",
+        "service": "Claude",
+        "modelId": "archive-C",
+        "items": [
+          {
+            "id": "박남규",
+            "name": "박남규",
+            "slug": "박남규"
+          }
+        ]
+      },
+      {
+        "letter": "D",
+        "service": "Gemini",
+        "modelId": "archive-D",
+        "items": [
+          {
+            "id": "현택환",
+            "name": "현택환",
+            "slug": "현택환"
+          },
+          {
+            "id": "박남규",
+            "name": "박남규",
+            "slug": "박남규"
+          },
+          {
+            "id": "유룡",
+            "name": "유룡",
+            "slug": "유룡"
+          },
+          {
+            "id": "석상일-과학자",
+            "name": "석상일",
+            "slug": "석상일-과학자"
+          },
+          {
+            "id": "김빛내리",
+            "name": "김빛내리",
+            "slug": "김빛내리"
+          },
+          {
+            "id": "이상엽",
+            "name": "이상엽",
+            "slug": "이상엽"
+          },
+          {
+            "id": "김필립",
+            "name": "김필립",
+            "slug": "김필립"
+          },
+          {
+            "id": "임지순",
+            "name": "임지순",
+            "slug": "임지순"
+          }
+        ]
+      },
+      {
+        "letter": "E",
+        "service": "구글 AI 개요",
+        "modelId": "archive-E",
+        "items": [
+          {
+            "id": "김빛내리",
+            "name": "김빛내리",
+            "slug": "김빛내리"
+          },
+          {
+            "id": "현택환",
+            "name": "현택환",
+            "slug": "현택환"
+          },
+          {
+            "id": "김기문",
+            "name": "김기문",
+            "slug": "김기문"
+          },
+          {
+            "id": "조장희",
+            "name": "조장희",
+            "slug": "조장희"
+          },
+          {
+            "id": "이호왕",
+            "name": "이호왕",
+            "slug": "이호왕"
+          },
+          {
+            "id": "유룡",
+            "name": "유룡",
+            "slug": "유룡"
+          },
+          {
+            "id": "박남규",
+            "name": "박남규",
+            "slug": "박남규"
+          },
+          {
+            "id": "김필립",
+            "name": "김필립",
+            "slug": "김필립"
+          },
+          {
+            "id": "임지순",
+            "name": "임지순",
+            "slug": "임지순"
+          }
+        ]
+      },
+      {
+        "letter": "F",
+        "service": "네이버 AI탭",
+        "modelId": "archive-F",
+        "items": [
+          {
+            "id": "박남규",
+            "name": "박남규",
+            "slug": "박남규"
+          },
+          {
+            "id": "김빛내리",
+            "name": "김빛내리",
+            "slug": "김빛내리"
+          },
+          {
+            "id": "현택환",
+            "name": "현택환",
+            "slug": "현택환"
+          },
+          {
+            "id": "유룡",
+            "name": "유룡",
+            "slug": "유룡"
+          }
+        ]
+      }
+    ]
+  }
+]

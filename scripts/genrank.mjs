@@ -1,0 +1,96 @@
+import { createHash } from 'node:crypto'
+import { setTimeout as wait } from 'node:timers/promises'
+
+const services = ['ChatGPT', '네이버 AI 브리핑', 'Claude', 'Gemini', '구글 AI 개요', '네이버 AI탭']
+const labels = new Map([
+  ['naveraibriefing', 1], ['googleaioverview', 4], ['googleaioverviews', 4], ['naveraitab', 5],
+  ...services.map((name, index) => [compact(name), index])
+])
+function compact(name) {
+  return name.toLowerCase().replaceAll(/\s/g, '')
+}
+const present = value => typeof value === 'string' && !!value.trim()
+const safeSlug = value => present(value) && /^[\p{L}\p{N}_-]+$/u.test(value)
+
+export function isWeek(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(value)
+  return date.getUTCDay() === 0 && date.toISOString().slice(0, 10) === value
+}
+
+export class SourceError extends Error {}
+function check(condition) {
+  if (!condition) throw new SourceError('질문이나 응답의 형식이 맞지 않습니다.')
+}
+
+export function normalize(raw, seed = {}) {
+  check(raw && typeof raw === 'object')
+  const { question, week_start: week, methodology_version: method, responses, models } = raw
+  check(isWeek(week) && present(method) && !question?.region_id && safeSlug(question?.slug))
+  check(present(question.text) && Array.isArray(question.categories))
+  const category = seed.category ?? question.categories[0]
+  check(safeSlug(category) && question.categories.includes(category))
+  check(Array.isArray(models) && Array.isArray(responses) && responses.length === 6)
+  const byId = new Map(models.map(m => {
+    check(present(m?.name) && present(m.model_id))
+    return [m.model_id, labels.get(compact(m.name))]
+  }))
+  check(byId.size === models.length)
+  const pages = []
+  const entities = new Map()
+  for (const answer of responses) {
+    check(answer && typeof answer === 'object')
+    const { model_id: modelId, status, response_text, entities: list } = answer
+    const i = byId.get(modelId)
+    check(present(modelId) && i !== undefined && !pages[i])
+    check(status === 'ok' && answer.week_start === week && present(response_text))
+    check(Array.isArray(list) && list.length)
+    const items = new Map()
+    for (const entity of list) {
+      check(entity && typeof entity === 'object')
+      const { id, name, slug } = entity
+      check(present(id) && present(name) && safeSlug(slug))
+      const prior = entities.get(id)
+      check(!prior || (prior.name === name && prior.slug === slug))
+      const item = { id, name, slug }
+      entities.set(id, item)
+      items.set(id, item)
+    }
+    pages[i] = { letter: 'ABCDEF'[i], service: services[i], modelId, items: [...items.values()] }
+  }
+  const round = { slug: question.slug, question: question.text, week, method, category,
+    categoryName: seed.categoryName ?? category, pages }
+  round.revision = 'api-' + createHash('sha256').update(JSON.stringify(round)).digest('hex').slice(0, 12)
+  return round
+}
+
+export async function request(path, { key = process.env.GENRANK_API_KEY, fetch = globalThis.fetch, sleep = wait } = {}) {
+  if (!key?.trim()) throw new SourceError('비공개 API 인증 설정이 없습니다.')
+  const url = new URL('https://www.genrank.com/api/v2' + path)
+  url.searchParams.set('language', 'ko')
+  for (let attempt = 0; ; attempt++) {
+    let response
+    try {
+      response = await fetch(url, { headers: { Authorization: 'Bearer ' + key }, redirect: 'error',
+        signal: AbortSignal.timeout(10000) })
+      if (response.ok && !response.headers.has('X-GenRank-Stale')) return await response.json()
+      await response.body?.cancel()
+    } catch {
+      response = undefined
+    }
+    const status = response?.status
+    const retry = response?.headers.get('Retry-After')
+    const delay = retry && /^\d+$/.test(retry) ? Number(retry) : 2 ** attempt
+    if (attempt >= 2 || delay > 60 || (status && !response.ok && status < 500 && status !== 429)) {
+      throw new SourceError(status && !response.ok ? 'GenRank 요청 실패 (HTTP ' + status + ').' : 'GenRank 응답을 확인할 수 없습니다.')
+    }
+    await sleep(delay * 1000)
+  }
+}
+
+export async function readRound(slug, week, get = request, seed) {
+  check(safeSlug(slug) && isWeek(week))
+  const raw = await get('/questions/' + encodeURIComponent(slug) + '/results?week=' + week)
+  check(raw?.question?.slug === slug && raw.week_start === week)
+  return normalize(raw, seed)
+}

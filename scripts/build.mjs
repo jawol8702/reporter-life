@@ -1,0 +1,172 @@
+import { readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { Script } from 'node:vm'
+import { page, panorama, safeText as esc } from '../src/page.mjs'
+import { solve, explain } from '../src/round.mjs'
+
+const site = new URL(process.env.SITE_ORIGIN || 'http://localhost:8080')
+if (!/^https?:$/.test(site.protocol) || site.username || site.password || site.search || site.hash ||
+    !/^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]*$/.test(site.pathname)) throw Error('SITE_ORIGIN의 경로를 확인하세요.')
+const base = site.pathname.replace(/\/$/,'')
+const url = path => new URL(base+path, site).href
+const rooted = html => html.replace(/(href|src)="\//g, '$1="'+base+'/')
+const src = file => readFileSync(join(import.meta.dirname, '../src', file), 'utf8')
+const load = (file, fallback) => existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : fallback
+function write(file, content) {
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, content)
+}
+
+function slug(value) {
+  if (typeof value !== 'string' || !/^[\p{L}\p{N}_-]+$/u.test(value)) throw Error('잘못된 slug')
+  return value
+}
+function publish({ slug: key, week, revision, method, category, categoryName, title, question, aliases, pages }) {
+  if (pages.map(p => p.letter).join('') !== 'ABCDEF' || pages.some(p => !p.items.length)) throw Error('기록 여섯 장을 확인하세요.')
+  return {
+    slug: slug(key), week: slug(week), revision: slug(revision), method, category: slug(category),
+    categoryName, title: title || question, question, aliases,
+    pages: pages.map(({ letter, service, modelId, items }) => ({
+      letter, service, modelId, items: items.map(({ id, name, slug: key }) => ({ id, name, slug: slug(key) }))
+    }))
+  }
+}
+
+const boards = [...load('data/boards.json', []), ...load('data/live.json', [])].map(publish)
+const status = load('data/status.json', {}).message ?? ''
+const source = 'https://www.genrank.com/ko-kr'
+const key = b => `${b.week}/${b.slug}/${b.revision}/`
+const label = b => `${b.title} · ${b.week} · ${b.revision}`
+const sourceLine = b => `<p>측정 주 ${b.week} · ${esc(b.method)} · ${b.revision}<br>출처: <a href="${source}/q/${b.slug}">GenRank.com</a></p>`
+const playLink = b => `<a href="/play/${key(b)}">${esc(b.title)} 풀기</a>`
+const itemsOf = b => new Map(b.pages.flatMap(p => p.items.map(item => [item.slug, item])))
+const itemLinks = b => [...itemsOf(b)].map(([slug, item]) => `<a href="/e/${slug}/">${esc(item.name)}</a>`).join(' · ')
+
+const css = src('game.css') + '\n' + src('print.css')
+// shortcut: local named imports only, replace with a bundler if module syntax expands.
+const js = ['round', 'play', 'page', 'ui'].map(name => src(name + '.mjs')
+  .replace(/^import\s*\{[^}]*\}\s*from\s*['"]\.\/[^'"]+['"];?/gm, '')
+  .replace(/^export\s+(?=function|const|let|class|async)/gm, '')).join('\n;\n')
+new Script(js)
+const json = x => JSON.stringify(x).replaceAll('<', '\\u003c')
+const data = `globalThis.BOARDS=${json(boards)};\nglobalThis.FEED_STATUS=${json(status)};\nglobalThis.SITE_BASE=${json(base)};\n`
+const game = (i, offline = false) => {
+  const index = `globalThis.START_INDEX=${i};`
+  const script = offline ? `<script>${data}${index}\n${js.replace(/<\/script/gi, '<\\/script')}</script>`
+    : `<script>
+    function retryGame(message){
+      const hint=document.getElementById('loading')
+      if(hint){hint.hidden=false;hint.firstChild.textContent=message}
+    }
+    setTimeout(()=>retryGame('불러오는 데 시간이 걸립니다. '),4000)
+    </script><script src="/boards.js" onerror="retryGame('기록을 불러오지 못했습니다. ')"></script><script>${index}</script><script src="/game.js" onerror="retryGame('게임을 불러오지 못했습니다. ')"></script>`
+  const markup = page(boards, i, undefined, false, '', '', false, status, !offline)
+  return `${offline?'':'<div id="loading" role="status" hidden>로딩 중 <a href="">다시 불러오기</a></div>'}<div id="app">${markup}</div><noscript>두 장을 선택하려면 자바스크립트를 켜 주세요.</noscript>${script}`
+}
+
+function preview(title) {
+  const units = [...title].reduce((sum, ch) => sum + (ch.charCodeAt(0) < 128 ? .62 : 1), 0)
+  const size = Math.min(78, Math.floor(1040 / units))
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#102e2a"/>
+${panorama().replace('<svg ', '<svg width="1200" height="270" y="50" ')}
+<g fill="#f7efd9" font-family="system-ui, sans-serif">
+<rect x="72" y="155" width="10" height="55" fill="#dd623e"/>
+<text x="104" y="200" font-size="46" font-weight="bold">마지막 두 장</text>
+<text x="72" y="415" font-size="${size}" font-weight="bold">${esc(title)}</text>
+<text x="72" y="505" font-size="32">여섯 장 중 두 장만 남긴다면?</text>
+</g></svg>`
+}
+
+const routes = new Set()
+function document(title, description, body, path, cssName = 'archive') {
+  const full = esc(title + ' | 마지막 두 장')
+  const style = path ? `<link rel="stylesheet" href="/${cssName}.css">` : `<style>${css}</style>`
+  const meta = path ? `<link rel="canonical" href="${url(path)}">
+<meta property="og:type" content="website"><meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="${full}"><meta property="og:description" content="${esc(description)}">
+<meta property="og:url" content="${url(path)}"><meta property="og:image" content="${url(path + 'share.svg')}">
+<meta property="og:image:alt" content="${full}">` : ''
+  const html = `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${full}</title><meta name="description" content="${esc(description)}">
+${meta}${style}</head><body>${body}</body></html>`
+  if (!path) return write('outputs/Last-Two-Pages.html', html)
+  if (routes.has(path)) throw Error('중복된 판 주소 ' + path)
+  routes.add(path)
+  write('dist' + path + 'share.svg', preview(title))
+  write('dist' + path + 'index.html', rooted(html))
+}
+
+function archive(path, title, description, body, heading = title, lead = description) {
+  document(title, description, `<main><a class="brand" href="/">마지막 두 장</a>
+  <h1>${esc(heading)}</h1><p>${esc(lead)}</p>${body}</main>`, path)
+}
+function review(b) {
+  const { total, best, pairs, minPages, scores } = solve(b)
+  const combined = b.aliases && solve(b, new Map(Object.entries(b.aliases)))
+  const names = new Map(b.pages.flatMap(p => p.items.map(i => [i.id, i.name])))
+  const why = pairs.map(pair => {
+    const { missing, sources } = explain(b, pair)
+    const omitted = missing.map(id => `${esc(names.get(id))} (${sources[id].join(', ')})`).join(', ')
+    return `<li><b>${pair}</b> · ${omitted ? '빠진 항목과 해당 기록 — ' + omitted : '모든 항목을 남겼어요.'}</li>`
+  }).join('')
+  const rows = Object.keys(scores).sort().map(pair => `<tr><th scope="row">${pair}</th>
+    <td>${scores[pair]}</td>${combined ? `<td>${combined.scores[pair]}</td>` : ''}</tr>`).join('')
+  const links = [...itemsOf(b)].map(([slug, item]) => `<a href="${source}/e/${slug}">${esc(item.name)}</a>`)
+  archive('/review/' + key(b), '해설 · ' + label(b), `${b.question} 원본 기준으로 ${total}개 중 최대 ${best}개를 남길 수 있습니다. ${b.week} 측정 · ${b.revision}`,
+    `${sourceLine(b)}${playLink(b)}
+    <section><h2>가장 많이 남기는 조합</h2><ul>${why}</ul>
+    <p>모든 항목을 남기려면 최소 ${minPages}장이 필요합니다. 같은 식별자는 한 번만 세며, 개수는 답변의 정확도나 중요도를 뜻하지 않습니다.</p></section>
+    ${combined ? `<section><h2>표기를 묶는다면?</h2><ul>${Object.entries(b.aliases).map(([id, to]) => `<li>${esc(names.get(to))} + ${esc(names.get(id))}</li>`).join('')}</ul>
+    <p>각 쌍을 하나로 세면 ${combined.pairs.join(', ')} 조합이 ${combined.total}개 중 ${combined.best}개를 남깁니다. 어떤 근거가 있어야 두 표기를 합칠 수 있을까요?</p></section>` : ''}
+    <section><h2>두 장으로 남긴 항목 수</h2><table><thead><tr><th>조합</th><th>원본 (개)</th>${combined ? '<th>묶음 가정 (개)</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></section>
+    <section><h2>여섯 기록의 출처</h2>${b.pages.map(p => `<p><b>${p.letter} · ${esc(p.service)}</b><br>${p.items.map(i => esc(i.name)).join(', ')}</p>`).join('')}
+    <h2>원본 항목 확인</h2>${links.join(' · ')}</section>`,
+    '해설 · ' + b.title, `${b.question} 여섯 기록의 ${total}개 항목 중 두 장으로 최대 ${best}개를 남길 수 있습니다.`)
+}
+
+write('dist/boards.js', data)
+write('dist/game.js', 'if (globalThis.BOARDS) {\n'+js+'\n}')
+write('dist/game.css', css)
+write('dist/archive.css', src('archive.css'))
+const home = '여섯 장 중 어떤 두 장을 남길까요?'
+const intro = '여섯 AI 답변에서 추출한 이름을 최대한 많이 남기는 기록 퍼즐입니다.'
+const empty = `<main><h1>이용할 수 있는 판이 없습니다</h1><p>${esc(status || '잠시 뒤 다시 시도하세요.')}</p><a href="">다시 시도</a></main>`
+document(home, intro, boards.length ? game(0) : empty, '/', boards.length ? 'game' : 'archive')
+document(home, intro, boards.length ? game(0, true) : empty)
+
+const entities = new Map()
+for (const [i, b] of boards.entries()) {
+  document(label(b), `${b.question} ${b.week} 측정 · ${b.revision} 판에서 두 장을 골라 이름을 남겨 보세요.`, game(i), '/play/' + key(b), 'game')
+  review(b)
+  for (const [slug, item] of itemsOf(b)) {
+    if (!entities.has(slug)) entities.set(slug, { name: item.name, list: [] })
+    entities.get(slug).list.push(b)
+  }
+}
+for (const [slug, list] of Object.entries(Object.groupBy(boards, b => b.slug))) {
+  const b = list[0]
+  archive('/q/' + slug + '/', b.question, `${b.categoryName} 분야의 질문 ‘${b.question}’을 다룬 ${list.length}개 판에서 측정 주별로 등장하는 이름을 비교해 보세요.`,
+    `<a href="/c/${b.category}/">${esc(b.categoryName)} 전체 보기</a>` + list.map(round =>
+      `<section><h2>${playLink(round)}</h2>${sourceLine(round)}<p>${itemLinks(round)}</p></section>`).join(''),
+    b.question, `${list.length}개 판에 나온 이름을 살펴보세요. 이름을 누르면 해당 기록과 원본 링크를 확인할 수 있습니다.`)
+}
+for (const [category, list] of Object.entries(Object.groupBy(boards, b => b.category))) {
+  const title = list[0].categoryName
+  archive('/c/' + category + '/', title + ' 기록', `여섯 AI가 답한 ${title} 분야의 기록입니다. 제목을 눌러 퍼즐을 시작하세요.`,
+    `<a href="${source}/c/${category}">GenRank.com · ${esc(title)} 원본 분야</a>`+
+    list.map(b => `<section><h2>${playLink(b)}</h2><a href="/q/${b.slug}/">${esc(b.question)}</a>${sourceLine(b)}</section>`).join(''))
+}
+for (const [slug, { name, list }] of entities) {
+  const title = name === slug ? name : `${name} (${slug.replaceAll('-', ' ')})`
+  archive('/e/' + slug + '/', title + ' 등장 기록', `‘${title}’ 항목이 나온 ${list.length}개 판에서 이 이름을 담은 기록을 찾아보세요.`,
+    `<a href="${source}/e/${slug}">GenRank.com 원본 항목</a>` + list.map(b => {
+      const letters = b.pages.filter(p => p.items.some(i => i.slug === slug)).map(p => p.letter)
+      return `<section><h2>${esc(b.question)}</h2><p>여섯 장 중 ${letters.length}장 · ${letters.join(', ')}</p>${sourceLine(b)}${playLink(b)}</section>`
+    }).join(''))
+}
+write('dist/404.html', rooted(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>판을 찾지 못했습니다 | 마지막 두 장</title><link rel="stylesheet" href="/archive.css"></head><body><main><h1>판을 찾지 못했습니다</h1><p>주소를 확인하거나 다른 판을 선택하세요.</p><a href="/">첫 화면으로</a></main></body></html>`))
+write('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...routes].map(path => `<url><loc>${url(path)}</loc></url>`).join('\n')}\n</urlset>`)
+write('dist/robots.txt', `User-agent: *\nAllow: /\nSitemap: ${url('/sitemap.xml')}\n`)
+console.log(`${boards.length}판 · ${routes.size}페이지 · ${site.origin} · outputs/Last-Two-Pages.html`)

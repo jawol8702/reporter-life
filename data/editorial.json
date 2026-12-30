@@ -1,0 +1,21 @@
+{
+  "2026-12-27": {
+    "slug": "historical-best-general",
+    "revision": "r1",
+    "aliases": {
+      "김구": "김구-독립운동가",
+      "김대중": "김대중-전-대통령"
+    },
+    "reason": "호칭과 직함을 뺀 이름이 같아 같은 사람으로 보는 가정이다. 동일인 확정이 아니다.",
+    "sources": [
+      [
+        "https://www.genrank.com/ko-kr/e/김구",
+        "https://www.genrank.com/ko-kr/e/김구-독립운동가"
+      ],
+      [
+        "https://www.genrank.com/ko-kr/e/김대중",
+        "https://www.genrank.com/ko-kr/e/김대중-전-대통령"
+      ]
+    ]
+  }
+}

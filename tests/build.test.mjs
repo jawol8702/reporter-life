@@ -1,0 +1,110 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { Script } from 'node:vm'
+import boards from '../data/boards.json' with { type: 'json' }
+
+const origin = 'https://example.org'
+const play = '/play/2026-12-27/historical-best-general/r1/'
+const review = play.replace('/play/', '/review/')
+function setup(t) {
+  const cwd = mkdtempSync(join(tmpdir(), 'two-pages-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  mkdirSync(join(cwd, 'data'))
+  const save = (key, data) => writeFileSync(join(cwd, 'data', key + '.json'), JSON.stringify(data))
+  save('boards', boards)
+  const read = path => readFileSync(join(cwd, path), 'utf8')
+  const build = (site=origin) => execFileSync(process.execPath, [resolve('scripts/build.mjs')], {
+    cwd, env: { ...process.env, SITE_ORIGIN: site, GENRANK_API_KEY: 'sensitive-test-marker' }, stdio: 'pipe'
+  })
+  return { save, build, read, html: path => read('dist' + path + 'index.html') }
+}
+
+test('모든 판과 자료 페이지가 고유한 설명, 공유 그림과 출처를 포함한다', t => {
+  const { build, read, html } = setup(t)
+  build()
+  const paths = [...read('dist/sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => {
+    assert.equal(new URL(url).origin, origin)
+    return decodeURI(new URL(url).pathname)
+  })
+  for (const path of ['/', play, review, '/q/historical-best-general/', '/c/people-historical/', '/e/다산-정약용/']) {
+    assert.ok(paths.includes(path), path)
+  }
+  const titles = new Set(), descriptions = new Set(), images = new Set()
+  for (const path of paths) {
+    const document = html(path)
+    const body = document.split('<body>')[1].split('<script')[0]
+    titles.add(document.match(/<title>(.+?)<\/title>/)[1])
+    descriptions.add(document.match(/name="description" content="(.+?)"/)[1])
+    const url = new URL(document.match(/property="og:image" content="(.+?)"/)[1])
+    assert.equal(url.origin, origin)
+    images.add(read('dist' + decodeURI(url.pathname)))
+    assert.match(body, /2026-12-(20|27)/)
+    assert.match(body, /https:\/\/www\.genrank\.com\/ko-kr\/(q|e)\//)
+    assert.doesNotMatch(document, /sensitive-test-marker/)
+  }
+  for (const set of [titles, descriptions, images]) assert.equal(set.size, paths.length)
+  assert.match(read('dist/robots.txt'), /https:\/\/example.org\/sitemap.xml/)
+  assert.match(read('dist/404.html'), /href="\/"/)
+  assert.doesNotMatch(html(play).split('<script')[0], /ChatGPT|Gemini|Claude|\/review\/|>CE</)
+  assert.match(html(review), /CE/)
+  assert.match(html(review), /정약용/)
+  assert.match(html(review), /CD/)
+})
+
+test('하위 경로에서 재시도·색인·분야 출처·정적 파일 링크가 모두 유지된다', t => {
+  const { build, html, read } = setup(t)
+  build(origin+'/last-two-pages/')
+  assert.match(html('/'), /src="\/last-two-pages\/game.js"/)
+  assert.match(html('/'), /다시 불러오기/)
+  assert.match(html(play), /href="\/last-two-pages\/q\//)
+  assert.match(html('/c/people-historical/'), /https:\/\/www.genrank.com\/ko-kr\/c\/people-historical/)
+  assert.match(read('dist/sitemap.xml'), /example.org\/last-two-pages\/play\//)
+  assert.match(read('dist/404.html'), /href="\/last-two-pages\/"/)
+  const invalid = new URL(origin)
+  invalid.username = 'invalid-test-user'
+  assert.throws(()=>build(invalid.href))
+})
+
+test('갱신 후 기존 판과 단일 파일을 유지하고 원문과 인증 자료를 제외한다', t => {
+  const { build, save, read, html } = setup(t)
+  const live = structuredClone(boards[0])
+  live.revision = 'api-1'
+  delete live.title
+  live.pages[0].response_text = 'sensitive-test-marker'
+  save('live', [live])
+  save('status', { message: '보관판 </script><script>공격' })
+  build()
+  assert.match(html(play), /두 이름의 비밀/)
+  assert.match(html('/play/2026-12-20/historical-best-general/api-1/'), /2026-12-20/)
+  assert.match(html(play).split('<script')[0], /보관판 &lt;\/script&gt;/)
+  assert.doesNotMatch(read('dist/boards.js'), /sensitive-test-marker/)
+  const single = read('outputs/Last-Two-Pages.html')
+  assert.doesNotMatch(single, /sensitive-test-marker|<script src=|<link rel="stylesheet"|<script>공격/)
+  assert.match(single, /보관판/)
+  assert.match(single, /@media print/)
+  const scripts = [...single.matchAll(/<script>(.*?)<\/script>/gs)]
+  assert.ok(scripts.length)
+  for (const [, code] of scripts) new Script(code)
+})
+
+test('보관판이 없으면 재시도할 수 있고 게임을 시작하지 않는다', t => {
+  const { save, build, html, read } = setup(t)
+  save('boards', [])
+  build()
+  for (const document of [html('/'), read('outputs/Last-Two-Pages.html')]) {
+    assert.match(document, /다시 시도/)
+    assert.doesNotMatch(document, /<script/)
+  }
+})
+
+test('파일 경계를 벗어나는 항목 주소를 거부한다', t => {
+  const { save, build } = setup(t)
+  const bad = structuredClone(boards[0])
+  bad.pages[0].items[0].slug = '../outside'
+  save('boards', [bad])
+  assert.throws(build, /slug/)
+})

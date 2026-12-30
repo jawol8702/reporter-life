@@ -1,0 +1,70 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+from threading import Thread
+from functools import partial
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory='dist'))
+Thread(target=server.serve_forever,daemon=True).start()
+base=f'http://127.0.0.1:{server.server_port}/'
+route='play/2026-12-27/historical-best-general/r1/'
+with sync_playwright() as p:
+    browser=p.chromium.launch(channel='chrome')
+    errors=[]
+    offline=browser.new_context(offline=True)
+    tab=offline.new_page()
+    tab.on('pageerror',lambda e: errors.append(str(e)))
+    req=[]
+    tab.on('request',lambda r:req.append(r.url))
+    tab.goto(Path('outputs/Last-Two-Pages.html').resolve().as_uri())
+    for action in ('library','board-1',*'ABDF','seal'):
+        tab.locator('[data-act="'+action+'"]').first.click(timeout=2500)
+    assert '13/14' in tab.locator('#score').inner_text().replace(' ','')
+    assert all(url.startswith('file://') for url in req) and len(req)==1,req
+    print('Offline game sealed 13/14 with one file and zero network requests')
+    offline.close()
+    tab=browser.new_page()
+    tab.on('pageerror',lambda e: errors.append(str(e)))
+    tab.goto(base+route)
+    for action in (*'ABDF','seal','share'):
+        tab.locator('[data-act="'+action+'"]').first.click(timeout=2500)
+    url=tab.locator('dialog textarea').input_value()
+    assert url==base+route,url
+    peer=browser.new_page()
+    peer.goto(url)
+    assert '14개' in peer.locator('.count').inner_text()
+    assert not peer.locator('.sheet.off').count()
+    assert peer.locator('[data-act="seal"]').is_disabled()
+    peer.locator('[data-act="library"]').click()
+    peer.locator('[data-act="board-2"]').click()
+    peer.locator('[data-act="share"]').first.click()
+    peer.go_back()
+    peer.wait_for_url(url)
+    stale = peer.locator('dialog').is_visible()
+    tab.keyboard.press('Escape')
+    tab.locator('summary').click()
+    tab.locator('.pairs [data-act="pair-CD"]').focus()
+    tab.keyboard.press('Enter')
+    focused = tab.evaluate("document.activeElement.matches('.pairs [data-act=pair-CD]') && document.querySelector('details').open")
+    assert (stale,focused)==(False,True), (stale,focused)
+    peer.locator('[data-act="challenge"]').click()
+    peer.locator('dialog .primary').click()
+    for action in (*'ABDF','seal'):
+        peer.locator(f'[data-act="{action}"]').first.click()
+    peer.fill('#reason-note','secret student text')
+    peer.locator('[data-act="share"]').first.click()
+    invite=peer.locator('dialog textarea').input_value()
+    assert invite.startswith(url+'?keep=') and invite.split('=')[-1].isdigit()
+    tab.goto(invite)
+    assert '정약용' in tab.locator('.mission').inner_text()
+    assert not tab.locator('.sheet.off').count() and not tab.locator('#reason-note').count()
+    tab.route('**/boards.js',lambda route:route.abort())
+    tab.reload()
+    assert '다시 불러오기' in tab.locator('#loading').inner_text()
+    assert not errors,errors
+    print('Fresh Chrome context received original 14/14 board; choices and scoring absent from URL')
+    peer.close()
+    browser.close()
+server.shutdown()

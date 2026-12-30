@@ -1,0 +1,18 @@
+@page{size:A4;margin:16mm}
+@media print{
+  html,body{min-height:0;background:white!important;color:#151a15!important;margin:0;padding:0;font:11pt/1.55 Pretendard,"NanumGothic",sans-serif}
+  #worksheet h1,#worksheet h2{font-family:Pretendard,"NanumGothic",sans-serif}
+  #app,dialog,body::after,.sr,body[data-print="teacher"] .student,body:not([data-print="teacher"]) .teacher{display:none!important}
+  #worksheet{display:block}
+  #worksheet h1{font-size:20pt}#worksheet h2{font-size:15pt;margin:6mm 0}
+  #worksheet p{margin:4mm 0}
+  #worksheet table{border-collapse:collapse;width:100%;table-layout:fixed}
+  #worksheet th,#worksheet td{border:1px solid #465a54;text-align:left;padding:3mm}
+  #worksheet th{width:14mm;text-align:center}
+  #worksheet .lines{height:22mm;border-bottom:1px solid #555}
+}
+@media print {
+ body[data-print=card] #worksheet {display:none}
+ #judgment{font:10pt/1.45 Pretendard,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;border:1pt solid #333;padding:6mm}
+ #judgment::first-line{font-size:17pt;font-weight:bold}
+}

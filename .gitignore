@@ -1,0 +1,16 @@
+.env
+.env.*
+*.key
+*.pem
+*.log
+*.tmp
+node_modules/
+work/
+outputs/
+dist/
+raw/
+data/live.json
+data/status.json
+data/*.raw.json
+
+.taste-skill/
